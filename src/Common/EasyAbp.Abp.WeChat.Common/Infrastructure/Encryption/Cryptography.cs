@@ -8,6 +8,25 @@ namespace EasyAbp.Abp.WeChat.Common.Infrastructure.Encryption;
 
 public static class Cryptography
 {
+    private const string Base64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+    /// <summary>
+    /// Decodes the 43-character EncodingAESKey into the 32-byte AES key.
+    /// The last character of the key carries 2 bits that are not part of the key, and WeChat does not
+    /// always leave them zero. .NET 11 <see cref="Convert.FromBase64String"/> rejects such input, so
+    /// those bits are cleared first. The decoded key is the same as on earlier .NET versions.
+    /// </summary>
+    public static byte[] DecodeEncodingAesKey(string encodingAesKey)
+    {
+        var chars = encodingAesKey.ToCharArray();
+        var lastIndex = Base64Alphabet.IndexOf(chars[chars.Length - 1]);
+        if (lastIndex >= 0)
+        {
+            chars[chars.Length - 1] = Base64Alphabet[lastIndex & ~0b11];
+        }
+
+        return Convert.FromBase64String(new string(chars) + "=");
+    }
     public static UInt32 HostToNetworkOrder(UInt32 inval)
     {
         UInt32 outval = 0;
@@ -33,7 +52,7 @@ public static class Cryptography
     public static string AES_decrypt(String Input, string EncodingAESKey, ref string appid)
     {
         byte[] Key;
-        Key = Convert.FromBase64String(EncodingAESKey + "=");
+        Key = DecodeEncodingAesKey(EncodingAESKey);
         byte[] Iv = new byte[16];
         Array.Copy(Key, Iv, 16);
         byte[] btmpMsg = AES_decrypt(Input, Iv, Key);
@@ -56,7 +75,7 @@ public static class Cryptography
     public static String AES_encrypt(String Input, string EncodingAESKey, string appid)
     {
         byte[] Key;
-        Key = Convert.FromBase64String(EncodingAESKey + "=");
+        Key = DecodeEncodingAesKey(EncodingAESKey);
         byte[] Iv = new byte[16];
         Array.Copy(Key, Iv, 16);
         string Randcode = CreateRandCode(16);
